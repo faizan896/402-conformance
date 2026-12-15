@@ -31,8 +31,34 @@ forge test --match-contract X402Conformance
 The adapter uses ordinary EOA authorizers. For common lifecycle tests, its
 `settle` submits one `claim` at the signed ceiling and then sweeps the receiver's
 credit. X01 tests the two calls separately and uses claims below the signed
-ceilings. This does not test SDKs, RPCs, production collectors, or deployed
-contracts.
+ceilings.
+
+### SDK to contract
+
+Run the same integration test as CI with Node.js 22+, Forge and Anvil on
+your `PATH`, after initializing the submodules:
+
+```sh
+npm ci --ignore-scripts
+npm run test:sdk
+```
+
+The test calls `computeChannelId` and `signVoucher` from `@x402/evm` 2.33.0.
+It compares the SDK's channel ID and EIP-712 digests with the Solidity views,
+then submits the SDK signatures unchanged. It checks the channel state, receipts
+and ERC-20 balances after each payment. Amounts below are token base units.
+
+| Step | Payer | Escrow | Receiver |
+| --- | ---: | ---: | ---: |
+| Deposit | 0 | 1,000,000 | 0 |
+| Settle cumulative 250,000 | 0 | 750,000 | 250,000 |
+| Settle cumulative 600,000 | 0 | 400,000 | 600,000 |
+| Withdraw after the delay | 400,000 | 0 | 600,000 |
+
+The test starts its own loopback-only Anvil node with temporary wallets. The
+SDK signs for a fixed contract address, so the test places the compiled
+contract's runtime code at that address on the local chain. No external RPC,
+live funds, HTTP facilitator or production deposit collector is involved.
 
 ## Checks
 
