@@ -5,4 +5,9 @@ out = "out"
 libs = ["lib"]
 solc_version = "0.8.30"
 evm_version = "prague"
-remappings = ["forge-std/=lib/forge-std/src/"]
+auto_detect_remappings = false
+remappings = [
+    "forge-std/=lib/forge-std/src/",
+    "x402/=lib/x402/contracts/evm/src/",
+    "@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/",
+]

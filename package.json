@@ -1,0 +1,13 @@
+{
+  "name": "402-conformance",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test:sdk": "forge build -q && node --test test/x402-sdk.test.mjs"
+  },
+  "devDependencies": {
+    "@x402/evm": "2.33.0",
+    "viem": "2.48.11"
+  }
+}

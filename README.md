@@ -9,7 +9,60 @@ safety properties are the same everywhere, but each team tests them on its own,
 differently or not at all. This suite turns those properties into checks that
 run against any implementation through one small adapter.
 
+## x402 batch settlement
+
+`X402Conformance` deploys the unmodified upstream `x402BatchSettlement` from
+[a470348](https://github.com/x402-foundation/x402/tree/a4703483a1019a22e0e3c2f9a518ce0cf394cf62/contracts/evm).
+The x402 and OpenZeppelin revisions are pinned as submodules. The tests run
+locally with a test ERC-20 and deposit collector; no RPC URL or keys are needed.
+
+```sh
+forge test --match-contract X402Conformance
+```
+
+| Coverage | What is verified |
+| --- | --- |
+| L01–L03 | Exact payout, retry idempotence, and fuzzed conservation across cumulative claims and refund |
+| L04–L06 | Voucher digests differ by amount, channel, and chain |
+| L07 | Skipped: x402 vouchers do not have an expiry field |
+| L08–L09 | Claims during the withdrawal window reduce the final refund, and refunds leave other channels funded |
+| X01 | Partial claims on two channels keep separate accounting and settle in one receiver payout |
+
+The adapter uses ordinary EOA authorizers. For common lifecycle tests, its
+`settle` submits one `claim` at the signed ceiling and then sweeps the receiver's
+credit. X01 tests the two calls separately and uses claims below the signed
+ceilings.
+
+### SDK to contract
+
+Run the same integration test as CI with Node.js 22+, Forge and Anvil on
+your `PATH`, after initializing the submodules:
+
+```sh
+npm ci --ignore-scripts
+npm run test:sdk
+```
+
+The test calls `computeChannelId` and `signVoucher` from `@x402/evm` 2.33.0.
+It compares the SDK's channel ID and EIP-712 digests with the Solidity views,
+then submits the SDK signatures unchanged. It checks the channel state, receipts
+and ERC-20 balances after each payment. Amounts below are token base units.
+
+| Step | Payer | Escrow | Receiver |
+| --- | ---: | ---: | ---: |
+| Deposit | 0 | 1,000,000 | 0 |
+| Settle cumulative 250,000 | 0 | 750,000 | 250,000 |
+| Settle cumulative 600,000 | 0 | 400,000 | 600,000 |
+| Withdraw after the delay | 400,000 | 0 | 600,000 |
+
+The test starts its own loopback-only Anvil node with temporary wallets. The
+SDK signs for a fixed contract address, so the test places the compiled
+contract's runtime code at that address on the local chain. No external RPC,
+live funds, HTTP facilitator or production deposit collector is involved.
+
 ## Checks
+
+The following checks run against the local reference escrow.
 
 | ID | Property | Fails when |
 | --- | --- | --- |
@@ -76,14 +129,19 @@ the digest the adapter returns and observes token balances. If the
 implementation's voucher has no expiry, return `expiry: false` from
 `capabilities()` and C07 is skipped.
 
+For valid-flow and accounting coverage, inherit `LifecycleSuite` instead.
+Use the same token for all channels in a test and make `settle` sweep any
+receiver credit so payout assertions can read the receiver's balance.
+
 Every check is also exposed as `check_C0x(adapter) returns (bool ok, string reason)`,
 so a harness can collect a full report without stopping at the first failure.
 
 ## Run
 
 ```sh
-git clone --recurse-submodules https://github.com/faizan896/402-conformance
+git clone https://github.com/faizan896/402-conformance
 cd 402-conformance
+git submodule update --init
 forge test
 ```
 
