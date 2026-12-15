@@ -9,7 +9,34 @@ safety properties are the same everywhere, but each team tests them on its own,
 differently or not at all. This suite turns those properties into checks that
 run against any implementation through one small adapter.
 
+## x402 batch settlement
+
+`X402Conformance` deploys the unmodified upstream `x402BatchSettlement` from
+[a470348](https://github.com/x402-foundation/x402/tree/a4703483a1019a22e0e3c2f9a518ce0cf394cf62/contracts/evm).
+The x402 and OpenZeppelin revisions are pinned as submodules. The tests run
+locally with a test ERC-20 and deposit collector; no RPC URL or keys are needed.
+
+```sh
+forge test --match-contract X402Conformance
+```
+
+| Coverage | What is verified |
+| --- | --- |
+| L01–L03 | Exact payout, retry idempotence, and fuzzed conservation across cumulative claims and refund |
+| L04–L06 | Voucher digests differ by amount, channel, and chain |
+| L07 | Skipped: x402 vouchers do not have an expiry field |
+| L08–L09 | Claims during the withdrawal window reduce the final refund, and refunds leave other channels funded |
+| X01 | Partial claims on two channels keep separate accounting and settle in one receiver payout |
+
+The adapter uses ordinary EOA authorizers. For common lifecycle tests, its
+`settle` submits one `claim` at the signed ceiling and then sweeps the receiver's
+credit. X01 tests the two calls separately and uses claims below the signed
+ceilings. This does not test SDKs, RPCs, production collectors, or deployed
+contracts.
+
 ## Checks
+
+The following checks run against the local reference escrow.
 
 | ID | Property | Fails when |
 | --- | --- | --- |
@@ -76,14 +103,19 @@ the digest the adapter returns and observes token balances. If the
 implementation's voucher has no expiry, return `expiry: false` from
 `capabilities()` and C07 is skipped.
 
+For valid-flow and accounting coverage, inherit `LifecycleSuite` instead.
+Use the same token for all channels in a test and make `settle` sweep any
+receiver credit so payout assertions can read the receiver's balance.
+
 Every check is also exposed as `check_C0x(adapter) returns (bool ok, string reason)`,
 so a harness can collect a full report without stopping at the first failure.
 
 ## Run
 
 ```sh
-git clone --recurse-submodules https://github.com/faizan896/402-conformance
+git clone https://github.com/faizan896/402-conformance
 cd 402-conformance
+git submodule update --init
 forge test
 ```
 
